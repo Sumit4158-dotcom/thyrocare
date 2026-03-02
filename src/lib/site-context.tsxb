@@ -1,0 +1,44 @@
+"use client";
+
+import React, { createContext, useContext, useState, useEffect } from "react";
+import { SiteData, defaultSiteData } from "@/lib/site-data";
+
+type SiteContextType = {
+  data: SiteData;
+  updateData: (newData: SiteData) => void;
+};
+
+const SiteContext = createContext<SiteContextType>({
+  data: defaultSiteData,
+  updateData: () => {},
+});
+
+export function SiteProvider({ children }: { children: React.ReactNode }) {
+  const [data, setData] = useState<SiteData>(defaultSiteData);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("siteData");
+    if (stored) {
+      try {
+        setData(JSON.parse(stored));
+      } catch {
+        setData(defaultSiteData);
+      }
+    }
+  }, []);
+
+  const updateData = (newData: SiteData) => {
+    setData(newData);
+    localStorage.setItem("siteData", JSON.stringify(newData));
+  };
+
+  return (
+    <SiteContext.Provider value={{ data, updateData }}>
+      {children}
+    </SiteContext.Provider>
+  );
+}
+
+export function useSiteData() {
+  return useContext(SiteContext);
+}

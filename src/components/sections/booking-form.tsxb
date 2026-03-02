@@ -1,0 +1,148 @@
+"use client";
+import React from "react";
+
+const BookingForm: React.FC = () => {
+  return (
+    <section className="bg-[#f8f9fa] py-[60px]" id="book-appoinment">
+      <div className="container px-4 mx-auto max-w-[1140px]">
+        <div className="max-w-[770px] mx-auto">
+          <div className="bg-white rounded-[8px] border border-[#e5e5e5] shadow-[0_10px_30px_rgba(0,0,0,0.08)] p-6 md:p-10">
+            <div className="flex items-start gap-4 mb-6">
+              <div className="bg-[#c62828] p-2 rounded-full mt-1 shrink-0">
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </div>
+              <div>
+                <h2 className="text-[24px] font-bold text-[#1e3a5f] text-left mb-1 m-0">
+                  Book Your Health Checkup Now
+                </h2>
+                <p className="text-[14px] text-[#6c757d] mb-0">
+                  Choose from variety of Packages made just for you.
+                </p>
+              </div>
+            </div>
+
+            <form className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <select className="w-full h-[45px] px-3 bg-white border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]">
+                    <option value="">Select Package</option>
+                    <option>DIABEFREELIFE MINI</option>
+                    <option>WELLNESS BASIC</option>
+                    <option>HOLISTIC HEALTH ADVANCED</option>
+                    <option>COMPLETE HEALTH CHECK WITH VITAMINS</option>
+                    <option>EXECUTIVE FULL BODY HEALTH CHECKUP</option>
+                    <option>WELLNESS MALE PACKAGE</option>
+                    <option>WELLNESS FEMALE PACKAGE</option>
+                    <option>AAROGYAM X</option>
+                    <option>AAROGYAM XL</option>
+                    <option>FOOD INTOLERANCE PROFILE</option>
+                  </select>
+                </div>
+                <div>
+                  <select className="w-full h-[45px] px-3 bg-white border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]">
+                    <option value="">Select No of Person or Samples</option>
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+                      <option key={num} value={num}>{num}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <input
+                    type="text"
+                    placeholder="Mobile no"
+                    className="w-full h-[45px] px-3 bg-white border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]"
+                  />
+                  <p className="text-[11px] text-[#c62828] font-medium mt-1">
+                    Only 10 Digit Indian Mobile No
+                  </p>
+                </div>
+                <div>
+                  <input
+                    type="email"
+                    placeholder="Email ID"
+                    className="w-full h-[45px] px-3 bg-white border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <textarea
+                  placeholder="Address (with landmark)"
+                  rows={3}
+                  className="w-full p-3 bg-white border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f] resize-none"
+                ></textarea>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <input
+                    type="text"
+                    placeholder="Enter Pin Code"
+                    className="w-full h-[45px] px-3 bg-white border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]"
+                  />
+                </div>
+                <div>
+                  <input
+                    type="date"
+                    className="w-full h-[45px] px-3 bg-[#f8f9fa] border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]"
+                  />
+                </div>
+                <div>
+                  <select className="w-full h-[45px] px-3 bg-white border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]">
+                    <option value="">Select Appointment Time</option>
+                    <option>06:00 AM - 07:00 AM</option>
+                    <option>07:00 AM - 08:00 AM</option>
+                    <option>08:00 AM - 09:00 AM</option>
+                    <option>09:00 AM - 10:00 AM</option>
+                    <option>10:00 AM - 11:00 AM</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <select className="w-full h-[45px] px-3 bg-white border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]">
+                    <option>Hard copy Reports not required. No extra charges</option>
+                    <option>Hard copy Reports required. Extra Rs 75/- charges</option>
+                  </select>
+                </div>
+                <div>
+                  <input
+                    type="text"
+                    placeholder="Remark"
+                    className="w-full h-[45px] px-3 bg-white border border-[#e5e5e5] rounded-[4px] text-[14px] text-[#333] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  className="w-full md:w-auto px-10 h-[48px] bg-[#c62828] hover:bg-[#b71c1c] text-white font-bold text-[16px] rounded-[4px] transition-all duration-300"
+                >
+                  BOOK NOW
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default BookingForm;

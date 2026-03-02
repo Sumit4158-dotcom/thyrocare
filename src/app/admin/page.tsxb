@@ -1,0 +1,648 @@
+"use client";
+
+import React, { useState } from "react";
+import { useSiteData } from "@/lib/site-context";
+import { SiteData, Package, Testimonial, WhyChooseFeature, Banner } from "@/lib/site-data";
+import Image from "next/image";
+import { Plus, Trash2, Save, ArrowLeft, GripVertical, Edit2, Check, X } from "lucide-react";
+
+type Tab = "site" | "banners" | "packages" | "testimonials" | "why";
+
+function generateId() {
+  return "pkg_" + Math.random().toString(36).slice(2, 9);
+}
+
+export default function AdminPage() {
+  const { data, updateData } = useSiteData();
+  const [activeTab, setActiveTab] = useState<Tab>("site");
+  const [savedMsg, setSavedMsg] = useState("");
+  const [local, setLocal] = useState<SiteData>(JSON.parse(JSON.stringify(data)));
+
+  const save = () => {
+    updateData(local);
+    setSavedMsg("Saved!");
+    setTimeout(() => setSavedMsg(""), 2000);
+  };
+
+  const reset = () => {
+    setLocal(JSON.parse(JSON.stringify(data)));
+  };
+
+  // --- Site Info helpers ---
+  const setSiteInfo = (key: keyof SiteData["siteInfo"], val: string) => {
+    setLocal((prev) => ({
+      ...prev,
+      siteInfo: { ...prev.siteInfo, [key]: val },
+    }));
+  };
+
+  // --- Banners ---
+  const addBanner = () => {
+    setLocal((prev) => ({
+      ...prev,
+      banners: [...prev.banners, { url: "", alt: "" }],
+    }));
+  };
+  const updateBanner = (i: number, key: keyof Banner, val: string) => {
+    setLocal((prev) => {
+      const banners = [...prev.banners];
+      banners[i] = { ...banners[i], [key]: val };
+      return { ...prev, banners };
+    });
+  };
+  const removeBanner = (i: number) => {
+    setLocal((prev) => ({
+      ...prev,
+      banners: prev.banners.filter((_, idx) => idx !== i),
+    }));
+  };
+
+  // --- Packages ---
+  const addPackage = () => {
+    const newPkg: Package = {
+      id: generateId(),
+      name: "NEW PACKAGE",
+      image: "",
+      testCount: 0,
+      description: "",
+      bookedCount: "0",
+      oldPrice: "0",
+      newPrice: "0",
+      offer: null,
+    };
+    setLocal((prev) => ({ ...prev, packages: [...prev.packages, newPkg] }));
+  };
+  const updatePackage = (i: number, key: keyof Package, val: string | number | null) => {
+    setLocal((prev) => {
+      const packages = [...prev.packages];
+      packages[i] = { ...packages[i], [key]: val } as Package;
+      return { ...prev, packages };
+    });
+  };
+  const removePackage = (i: number) => {
+    setLocal((prev) => ({ ...prev, packages: prev.packages.filter((_, idx) => idx !== i) }));
+  };
+  const movePackage = (i: number, dir: -1 | 1) => {
+    setLocal((prev) => {
+      const packages = [...prev.packages];
+      const j = i + dir;
+      if (j < 0 || j >= packages.length) return prev;
+      [packages[i], packages[j]] = [packages[j], packages[i]];
+      return { ...prev, packages };
+    });
+  };
+
+  // --- Testimonials ---
+  const addTestimonial = () => {
+    setLocal((prev) => ({
+      ...prev,
+      testimonials: [...prev.testimonials, { name: "", feedback: "", rating: 5 }],
+    }));
+  };
+  const updateTestimonial = (i: number, key: keyof Testimonial, val: string | number) => {
+    setLocal((prev) => {
+      const testimonials = [...prev.testimonials];
+      testimonials[i] = { ...testimonials[i], [key]: val } as Testimonial;
+      return { ...prev, testimonials };
+    });
+  };
+  const removeTestimonial = (i: number) => {
+    setLocal((prev) => ({ ...prev, testimonials: prev.testimonials.filter((_, idx) => idx !== i) }));
+  };
+
+  // --- Why Choose Us ---
+  const addFeature = () => {
+    setLocal((prev) => ({
+      ...prev,
+      whyChooseUs: [...prev.whyChooseUs, { title: "", description: "", icon: "" }],
+    }));
+  };
+  const updateFeature = (i: number, key: keyof WhyChooseFeature, val: string) => {
+    setLocal((prev) => {
+      const whyChooseUs = [...prev.whyChooseUs];
+      whyChooseUs[i] = { ...whyChooseUs[i], [key]: val };
+      return { ...prev, whyChooseUs };
+    });
+  };
+  const removeFeature = (i: number) => {
+    setLocal((prev) => ({ ...prev, whyChooseUs: prev.whyChooseUs.filter((_, idx) => idx !== i) }));
+  };
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "site", label: "Site Info" },
+    { id: "banners", label: "Banners" },
+    { id: "packages", label: "Packages" },
+    { id: "testimonials", label: "Testimonials" },
+    { id: "why", label: "Why Choose Us" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gray-50 font-sans">
+      {/* Top Bar */}
+      <div className="bg-[#1e3a5f] text-white px-6 py-4 flex items-center justify-between shadow-lg sticky top-0 z-50">
+        <div className="flex items-center gap-4">
+          <a href="/" className="flex items-center gap-2 text-white/80 hover:text-white transition-colors text-sm">
+            <ArrowLeft size={16} />
+            Back to Site
+          </a>
+          <div className="w-px h-5 bg-white/20" />
+          <h1 className="text-lg font-bold">Admin Panel</h1>
+          <span className="text-xs text-white/50 hidden md:block">Manage your website content</span>
+        </div>
+        <div className="flex items-center gap-3">
+          {savedMsg && (
+            <span className="text-green-300 text-sm font-semibold flex items-center gap-1">
+              <Check size={14} /> {savedMsg}
+            </span>
+          )}
+          <button
+            onClick={reset}
+            className="px-4 py-1.5 rounded border border-white/30 text-sm hover:bg-white/10 transition-colors"
+          >
+            Reset
+          </button>
+          <button
+            onClick={save}
+            className="flex items-center gap-2 bg-[#c62828] hover:bg-[#b71c1c] px-5 py-1.5 rounded font-bold text-sm transition-colors"
+          >
+            <Save size={14} />
+            Save Changes
+          </button>
+        </div>
+      </div>
+
+      <div className="max-w-5xl mx-auto px-4 py-8">
+        {/* Tabs */}
+        <div className="flex gap-1 bg-white rounded-xl p-1.5 shadow-sm border border-gray-200 mb-8 overflow-x-auto">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-1 min-w-[100px] py-2.5 px-4 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+                activeTab === tab.id
+                  ? "bg-[#1e3a5f] text-white shadow"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* ── SITE INFO ── */}
+        {activeTab === "site" && (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 className="text-xl font-bold text-[#1e3a5f] mb-6">Site Information</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <Field label="Phone Number">
+                <input
+                  className="input-style"
+                  value={local.siteInfo.phone}
+                  onChange={(e) => setSiteInfo("phone", e.target.value)}
+                  placeholder="+91 80100 23023"
+                />
+              </Field>
+              <Field label="WhatsApp Number (no + or spaces)">
+                <input
+                  className="input-style"
+                  value={local.siteInfo.whatsappNumber}
+                  onChange={(e) => setSiteInfo("whatsappNumber", e.target.value)}
+                  placeholder="918010023023"
+                />
+              </Field>
+              <Field label="Logo URL" className="md:col-span-2">
+                <input
+                  className="input-style"
+                  value={local.siteInfo.logoUrl}
+                  onChange={(e) => setSiteInfo("logoUrl", e.target.value)}
+                  placeholder="https://..."
+                />
+                {local.siteInfo.logoUrl && (
+                  <div className="mt-2 p-3 bg-gray-50 rounded border border-gray-200 inline-flex">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={local.siteInfo.logoUrl} alt="Logo preview" className="h-12 w-auto object-contain" />
+                  </div>
+                )}
+              </Field>
+              <Field label="Footer Copyright Text" className="md:col-span-2">
+                <input
+                  className="input-style"
+                  value={local.siteInfo.copyright}
+                  onChange={(e) => setSiteInfo("copyright", e.target.value)}
+                />
+              </Field>
+            </div>
+          </div>
+        )}
+
+        {/* ── BANNERS ── */}
+        {activeTab === "banners" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-[#1e3a5f]">Hero Banners</h2>
+              <button onClick={addBanner} className="btn-add">
+                <Plus size={16} /> Add Banner
+              </button>
+            </div>
+            {local.banners.map((banner, i) => (
+              <div key={i} className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="font-semibold text-[#1e3a5f] text-sm">Banner #{i + 1}</span>
+                  <button onClick={() => removeBanner(i)} className="btn-danger-sm">
+                    <Trash2 size={14} /> Remove
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-4">
+                  <Field label="Image URL">
+                    <input
+                      className="input-style"
+                      value={banner.url}
+                      onChange={(e) => updateBanner(i, "url", e.target.value)}
+                      placeholder="https://..."
+                    />
+                  </Field>
+                  <Field label="Alt Text">
+                    <input
+                      className="input-style"
+                      value={banner.alt}
+                      onChange={(e) => updateBanner(i, "alt", e.target.value)}
+                      placeholder="Banner description"
+                    />
+                  </Field>
+                  {banner.url && (
+                    <div className="rounded-lg overflow-hidden border border-gray-200 aspect-[16/5] relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={banner.url} alt={banner.alt} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            {local.banners.length === 0 && (
+              <EmptyState message="No banners yet. Click Add Banner to create one." />
+            )}
+          </div>
+        )}
+
+        {/* ── PACKAGES ── */}
+        {activeTab === "packages" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-[#1e3a5f]">
+                Packages <span className="text-gray-400 font-normal text-base">({local.packages.length})</span>
+              </h2>
+              <button onClick={addPackage} className="btn-add">
+                <Plus size={16} /> Add Package
+              </button>
+            </div>
+            {local.packages.map((pkg, i) => (
+              <PackageEditor
+                key={pkg.id}
+                pkg={pkg}
+                index={i}
+                total={local.packages.length}
+                onUpdate={(key, val) => updatePackage(i, key, val)}
+                onRemove={() => removePackage(i)}
+                onMove={(dir) => movePackage(i, dir)}
+              />
+            ))}
+            {local.packages.length === 0 && (
+              <EmptyState message="No packages yet. Click Add Package to create one." />
+            )}
+          </div>
+        )}
+
+        {/* ── TESTIMONIALS ── */}
+        {activeTab === "testimonials" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-[#1e3a5f]">Testimonials</h2>
+              <button onClick={addTestimonial} className="btn-add">
+                <Plus size={16} /> Add Testimonial
+              </button>
+            </div>
+            {local.testimonials.map((t, i) => (
+              <div key={i} className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="font-semibold text-[#1e3a5f] text-sm">{t.name || `Testimonial #${i + 1}`}</span>
+                  <button onClick={() => removeTestimonial(i)} className="btn-danger-sm">
+                    <Trash2 size={14} /> Remove
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Field label="Name">
+                    <input
+                      className="input-style"
+                      value={t.name}
+                      onChange={(e) => updateTestimonial(i, "name", e.target.value)}
+                      placeholder="Customer name"
+                    />
+                  </Field>
+                  <Field label="Rating (1–5)">
+                    <div className="flex gap-2 items-center mt-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          onClick={() => updateTestimonial(i, "rating", star)}
+                          className={`text-2xl transition-transform hover:scale-110 ${
+                            star <= t.rating ? "text-yellow-400" : "text-gray-300"
+                          }`}
+                        >
+                          ★
+                        </button>
+                      ))}
+                      <span className="text-sm text-gray-500 ml-1">{t.rating}/5</span>
+                    </div>
+                  </Field>
+                  <Field label="Feedback" className="md:col-span-2">
+                    <textarea
+                      className="input-style min-h-[80px] resize-y"
+                      value={t.feedback}
+                      onChange={(e) => updateTestimonial(i, "feedback", e.target.value)}
+                      placeholder="Customer feedback..."
+                    />
+                  </Field>
+                </div>
+              </div>
+            ))}
+            {local.testimonials.length === 0 && (
+              <EmptyState message="No testimonials yet. Click Add Testimonial to create one." />
+            )}
+          </div>
+        )}
+
+        {/* ── WHY CHOOSE US ── */}
+        {activeTab === "why" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-[#1e3a5f]">Why Choose Us Features</h2>
+              <button onClick={addFeature} className="btn-add">
+                <Plus size={16} /> Add Feature
+              </button>
+            </div>
+            {local.whyChooseUs.map((f, i) => (
+              <div key={i} className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="font-semibold text-[#1e3a5f] text-sm">{f.title || `Feature #${i + 1}`}</span>
+                  <button onClick={() => removeFeature(i)} className="btn-danger-sm">
+                    <Trash2 size={14} /> Remove
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Field label="Title">
+                    <input
+                      className="input-style"
+                      value={f.title}
+                      onChange={(e) => updateFeature(i, "title", e.target.value)}
+                      placeholder="Feature title"
+                    />
+                  </Field>
+                  <Field label="Icon URL">
+                    <input
+                      className="input-style"
+                      value={f.icon}
+                      onChange={(e) => updateFeature(i, "icon", e.target.value)}
+                      placeholder="https://..."
+                    />
+                  </Field>
+                  <Field label="Description" className="md:col-span-2">
+                    <textarea
+                      className="input-style min-h-[60px] resize-y"
+                      value={f.description}
+                      onChange={(e) => updateFeature(i, "description", e.target.value)}
+                      placeholder="Feature description..."
+                    />
+                  </Field>
+                  {f.icon && (
+                    <div className="flex items-center gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={f.icon} alt={f.title} className="w-12 h-12 object-contain border border-gray-200 rounded p-1" />
+                      <span className="text-xs text-gray-500">Icon preview</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            {local.whyChooseUs.length === 0 && (
+              <EmptyState message="No features yet. Click Add Feature to create one." />
+            )}
+          </div>
+        )}
+
+        {/* Bottom save button */}
+        <div className="mt-8 flex justify-end gap-3">
+          <button onClick={reset} className="px-6 py-2 rounded-lg border border-gray-300 text-sm font-semibold hover:bg-gray-100 transition-colors">
+            Reset Changes
+          </button>
+          <button onClick={save} className="flex items-center gap-2 bg-[#c62828] hover:bg-[#b71c1c] text-white px-6 py-2 rounded-lg font-bold text-sm transition-colors">
+            <Save size={16} />
+            Save All Changes
+          </button>
+        </div>
+      </div>
+
+      <style>{`
+        .input-style {
+          width: 100%;
+          border: 1px solid #d1d5db;
+          border-radius: 8px;
+          padding: 8px 12px;
+          font-size: 14px;
+          outline: none;
+          transition: border-color 0.15s, box-shadow 0.15s;
+          font-family: inherit;
+          background: white;
+        }
+        .input-style:focus {
+          border-color: #1e3a5f;
+          box-shadow: 0 0 0 3px rgba(30,58,95,0.08);
+        }
+        .btn-add {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          background: #1e3a5f;
+          color: white;
+          border: none;
+          border-radius: 8px;
+          padding: 8px 16px;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background 0.15s;
+        }
+        .btn-add:hover { background: #16304f; }
+        .btn-danger-sm {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          background: transparent;
+          color: #c62828;
+          border: 1px solid #c62828;
+          border-radius: 6px;
+          padding: 4px 10px;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.15s;
+        }
+        .btn-danger-sm:hover { background: #c62828; color: white; }
+      `}</style>
+    </div>
+  );
+}
+
+// ── PackageEditor component ──
+function PackageEditor({
+  pkg,
+  index,
+  total,
+  onUpdate,
+  onRemove,
+  onMove,
+}: {
+  pkg: Package;
+  index: number;
+  total: number;
+  onUpdate: (key: keyof Package, val: string | number | null) => void;
+  onRemove: () => void;
+  onMove: (dir: -1 | 1) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      {/* Header row */}
+      <div className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => setExpanded(!expanded)}>
+        <div className="flex flex-col gap-1">
+          <button
+            onClick={(e) => { e.stopPropagation(); onMove(-1); }}
+            disabled={index === 0}
+            className="text-gray-400 hover:text-gray-600 disabled:opacity-20 leading-none text-xs px-1"
+            title="Move up"
+          >▲</button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onMove(1); }}
+            disabled={index === total - 1}
+            className="text-gray-400 hover:text-gray-600 disabled:opacity-20 leading-none text-xs px-1"
+            title="Move down"
+          >▼</button>
+        </div>
+        {pkg.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={pkg.image} alt={pkg.name} className="w-16 h-12 object-cover rounded border border-gray-200 shrink-0" />
+        ) : (
+          <div className="w-16 h-12 bg-gray-100 rounded border border-gray-200 shrink-0 flex items-center justify-center text-gray-400 text-xs">No img</div>
+        )}
+        <div className="flex-1 min-w-0">
+          <p className="font-bold text-[#1e3a5f] text-sm truncate">{pkg.name || "Untitled Package"}</p>
+          <p className="text-xs text-gray-500">₹{pkg.newPrice} · {pkg.testCount} tests</p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-xs text-gray-400">{expanded ? "▲ Collapse" : "▼ Expand"}</span>
+          <button
+            onClick={(e) => { e.stopPropagation(); onRemove(); }}
+            className="btn-danger-sm ml-2"
+            title="Remove package"
+          >
+            <Trash2 size={13} /> Remove
+          </button>
+        </div>
+      </div>
+
+      {/* Expanded form */}
+      {expanded && (
+        <div className="border-t border-gray-100 p-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field label="Package Name" className="md:col-span-2">
+              <input
+                className="input-style"
+                value={pkg.name}
+                onChange={(e) => onUpdate("name", e.target.value)}
+                placeholder="Package name"
+              />
+            </Field>
+            <Field label="Image URL" className="md:col-span-2">
+              <input
+                className="input-style"
+                value={pkg.image}
+                onChange={(e) => onUpdate("image", e.target.value)}
+                placeholder="https://..."
+              />
+              {pkg.image && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={pkg.image} alt={pkg.name} className="mt-2 rounded-lg border border-gray-200 max-h-32 w-auto object-contain" />
+              )}
+            </Field>
+            <Field label="Description" className="md:col-span-2">
+              <textarea
+                className="input-style min-h-[60px] resize-y"
+                value={pkg.description}
+                onChange={(e) => onUpdate("description", e.target.value)}
+                placeholder="Package description..."
+              />
+            </Field>
+            <Field label="Number of Tests">
+              <input
+                type="number"
+                className="input-style"
+                value={pkg.testCount}
+                onChange={(e) => onUpdate("testCount", parseInt(e.target.value) || 0)}
+              />
+            </Field>
+            <Field label="Booked Count (display)">
+              <input
+                className="input-style"
+                value={pkg.bookedCount}
+                onChange={(e) => onUpdate("bookedCount", e.target.value)}
+                placeholder="e.g. 55"
+              />
+            </Field>
+            <Field label="Original Price (₹)">
+              <input
+                className="input-style"
+                value={pkg.oldPrice}
+                onChange={(e) => onUpdate("oldPrice", e.target.value)}
+                placeholder="e.g. 1299"
+              />
+            </Field>
+            <Field label="Discounted Price (₹)">
+              <input
+                className="input-style"
+                value={pkg.newPrice}
+                onChange={(e) => onUpdate("newPrice", e.target.value)}
+                placeholder="e.g. 599"
+              />
+            </Field>
+            <Field label="Offer Label (optional)" className="md:col-span-2">
+              <input
+                className="input-style"
+                value={pkg.offer ?? ""}
+                onChange={(e) => onUpdate("offer", e.target.value || null)}
+                placeholder="e.g. 1+1 Offer @ Rs 1798 (leave blank for none)"
+              />
+            </Field>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Helpers ──
+function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function EmptyState({ message }: { message: string }) {
+  return (
+    <div className="bg-white rounded-xl border border-dashed border-gray-300 p-12 text-center text-gray-400">
+      <p className="text-sm">{message}</p>
+    </div>
+  );
+}

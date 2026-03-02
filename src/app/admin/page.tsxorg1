@@ -1,0 +1,1160 @@
+"use client";
+
+import React, { useState, useEffect, useRef } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { 
+  Plus, Trash2, Save, ArrowLeft, GripVertical, Edit2, 
+  Check, X, Upload, Image as ImageIcon, LogOut 
+} from "lucide-react";
+import { isLoggedIn, getCurrentUser, logout, AdminUser } from "@/lib/auth";
+import { useSiteData } from "@/lib/site-context";
+
+// Types
+interface SiteInfo {
+  phone: string;
+  whatsappNumber: string;
+  logoUrl: string;
+  copyright: string;
+}
+
+interface Banner {
+  url: string;
+  alt: string;
+  file?: File | null;
+}
+
+interface Package {
+  id: string;
+  name: string;
+  image: string;
+  imageFile?: File | null;
+  testCount: number;
+  description: string;
+  bookedCount: string;
+  oldPrice: string;
+  newPrice: string;
+  offer: string | null;
+}
+
+interface Testimonial {
+  name: string;
+  feedback: string;
+  rating: number;
+  image?: string;
+  imageFile?: File | null;
+}
+
+interface WhyChooseFeature {
+  title: string;
+  description: string;
+  icon: string;
+  iconFile?: File | null;
+}
+
+interface SiteData {
+  siteInfo: SiteInfo;
+  banners: Banner[];
+  packages: Package[];
+  testimonials: Testimonial[];
+  whyChooseUs: WhyChooseFeature[];
+}
+
+type Tab = "site" | "banners" | "packages" | "testimonials" | "why";
+
+function generateId() {
+  return "pkg_" + Math.random().toString(36).slice(2, 9);
+}
+
+export default function AdminPage() {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<Tab>("site");
+  const [savedMsg, setSavedMsg] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [local, setLocal] = useState<SiteData>({
+    siteInfo: {
+      phone: "",
+      whatsappNumber: "",
+      logoUrl: "",
+      copyright: ""
+    },
+    banners: [],
+    packages: [],
+    testimonials: [],
+    whyChooseUs: []
+  });
+
+  // Get site context refresh function
+  const { refreshData: refreshSiteData } = useSiteData();
+
+  // Check authentication first
+  useEffect(() => {
+    const checkAuth = () => {
+      const loggedIn = isLoggedIn();
+      
+      if (!loggedIn) {
+        console.log('Not authenticated, redirecting to home');
+        router.push('/');
+        return;
+      }
+      
+      const currentUser = getCurrentUser();
+      if (!currentUser) {
+        console.log('No user data, redirecting to home');
+        router.push('/');
+        return;
+      }
+      
+      setUser(currentUser);
+      setAuthChecked(true);
+      console.log('Authentication successful for:', currentUser.username);
+    };
+    
+    checkAuth();
+  }, [router]);
+
+  // Load data from MySQL API only after auth check
+  useEffect(() => {
+    if (authChecked) {
+      fetchData();
+    }
+  }, [authChecked]);
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      // Add cache busting parameter
+      const response = await fetch(`/api/admin/data?t=${Date.now()}`);
+      const result = await response.json();
+      
+      if (result.success) {
+        setLocal(result.data);
+      } else {
+        console.error('Failed to fetch data:', result.error);
+      }
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle logout
+  const handleLogout = () => {
+    logout();
+  };
+
+  // Image upload function
+  const uploadImage = async (file: File): Promise<string> => {
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const result = await response.json();
+      
+      if (result.success) {
+        return result.url;
+      } else {
+        throw new Error(result.error || 'Upload failed');
+      }
+    } catch (error) {
+      console.error('Upload error:', error);
+      throw error;
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const save = async () => {
+    try {
+      setUploading(true);
+      
+      // First upload all images and get URLs
+      const updatedLocal = { ...local };
+
+      // Upload banner images
+      for (let i = 0; i < updatedLocal.banners.length; i++) {
+        const banner = updatedLocal.banners[i];
+        if (banner.file) {
+          const url = await uploadImage(banner.file);
+          updatedLocal.banners[i].url = url;
+          delete updatedLocal.banners[i].file;
+        }
+      }
+
+      // Upload package images
+      for (let i = 0; i < updatedLocal.packages.length; i++) {
+        const pkg = updatedLocal.packages[i];
+        if (pkg.imageFile) {
+          const url = await uploadImage(pkg.imageFile);
+          updatedLocal.packages[i].image = url;
+          delete updatedLocal.packages[i].imageFile;
+        }
+      }
+
+      // Upload testimonial images
+      for (let i = 0; i < updatedLocal.testimonials.length; i++) {
+        const testimonial = updatedLocal.testimonials[i];
+        if (testimonial.imageFile) {
+          const url = await uploadImage(testimonial.imageFile);
+          updatedLocal.testimonials[i].image = url;
+          delete updatedLocal.testimonials[i].imageFile;
+        }
+      }
+
+      // Upload why choose us icons
+      for (let i = 0; i < updatedLocal.whyChooseUs.length; i++) {
+        const feature = updatedLocal.whyChooseUs[i];
+        if (feature.iconFile) {
+          const url = await uploadImage(feature.iconFile);
+          updatedLocal.whyChooseUs[i].icon = url;
+          delete updatedLocal.whyChooseUs[i].iconFile;
+        }
+      }
+
+      // Save to database
+      const response = await fetch('/api/admin/save', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updatedLocal),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setSavedMsg("Saved! Updating website...");
+        
+        // Refresh admin page data
+        await fetchData();
+        
+        // Refresh site context data (for header)
+        await refreshSiteData();
+        
+        // Force header update with multiple methods
+        if (typeof window !== 'undefined') {
+          // Method 1: Custom event for same window
+          window.dispatchEvent(new CustomEvent('admin-data-updated'));
+          
+          // Method 2: Storage event for other tabs
+          localStorage.setItem('site-data-updated', Date.now().toString());
+          
+          // Method 3: Direct API call to refresh context
+          await fetch(`/api/admin/data?t=${Date.now()}`);
+          
+          // Method 4: Reload page after short delay (optional)
+          setTimeout(() => {
+            window.location.reload();
+          }, 1000);
+        }
+        
+        setTimeout(() => setSavedMsg(""), 2000);
+      } else {
+        setSavedMsg("Error saving!");
+        setTimeout(() => setSavedMsg(""), 2000);
+      }
+    } catch (error) {
+      console.error('Error saving data:', error);
+      setSavedMsg("Error saving!");
+      setTimeout(() => setSavedMsg(""), 2000);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const reset = () => {
+    fetchData(); // Reset to database state
+  };
+
+  // Handle file selection
+  const handleFileSelect = (file: File, callback: (url: string, file: File) => void) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      callback(reader.result as string, file);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // --- Site Info helpers ---
+  const setSiteInfo = (key: keyof SiteInfo, val: string) => {
+    setLocal((prev) => ({
+      ...prev,
+      siteInfo: { ...prev.siteInfo, [key]: val },
+    }));
+  };
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      handleFileSelect(file, (url, fileObj) => {
+        setLocal((prev) => ({
+          ...prev,
+          siteInfo: { ...prev.siteInfo, logoUrl: url },
+        }));
+      });
+    }
+  };
+
+  // --- Banners ---
+  const addBanner = () => {
+    setLocal((prev) => ({
+      ...prev,
+      banners: [...prev.banners, { url: "", alt: "", file: null }],
+    }));
+  };
+  
+  const updateBanner = (i: number, key: keyof Banner, val: string) => {
+    setLocal((prev) => {
+      const banners = [...prev.banners];
+      banners[i] = { ...banners[i], [key]: val };
+      return { ...prev, banners };
+    });
+  };
+
+  const handleBannerImageUpload = (i: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      handleFileSelect(file, (url, fileObj) => {
+        setLocal((prev) => {
+          const banners = [...prev.banners];
+          banners[i] = { ...banners[i], url, file: fileObj };
+          return { ...prev, banners };
+        });
+      });
+    }
+  };
+  
+  const removeBanner = (i: number) => {
+    setLocal((prev) => ({
+      ...prev,
+      banners: prev.banners.filter((_, idx) => idx !== i),
+    }));
+  };
+
+  // --- Packages ---
+  const addPackage = () => {
+    const newPkg: Package = {
+      id: generateId(),
+      name: "NEW PACKAGE",
+      image: "",
+      imageFile: null,
+      testCount: 0,
+      description: "",
+      bookedCount: "0",
+      oldPrice: "0",
+      newPrice: "0",
+      offer: null,
+    };
+    setLocal((prev) => ({ ...prev, packages: [...prev.packages, newPkg] }));
+  };
+  
+  const updatePackage = (i: number, key: keyof Package, val: string | number | null) => {
+    setLocal((prev) => {
+      const packages = [...prev.packages];
+      packages[i] = { ...packages[i], [key]: val } as Package;
+      return { ...prev, packages };
+    });
+  };
+
+  const handlePackageImageUpload = (i: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      handleFileSelect(file, (url, fileObj) => {
+        setLocal((prev) => {
+          const packages = [...prev.packages];
+          packages[i] = { ...packages[i], image: url, imageFile: fileObj };
+          return { ...prev, packages };
+        });
+      });
+    }
+  };
+  
+  const removePackage = (i: number) => {
+    setLocal((prev) => ({ ...prev, packages: prev.packages.filter((_, idx) => idx !== i) }));
+  };
+  
+  const movePackage = (i: number, dir: -1 | 1) => {
+    setLocal((prev) => {
+      const packages = [...prev.packages];
+      const j = i + dir;
+      if (j < 0 || j >= packages.length) return prev;
+      [packages[i], packages[j]] = [packages[j], packages[i]];
+      return { ...prev, packages };
+    });
+  };
+
+  // --- Testimonials ---
+  const addTestimonial = () => {
+    setLocal((prev) => ({
+      ...prev,
+      testimonials: [...prev.testimonials, { name: "", feedback: "", rating: 5, image: "", imageFile: null }],
+    }));
+  };
+  
+  const updateTestimonial = (i: number, key: keyof Testimonial, val: string | number) => {
+    setLocal((prev) => {
+      const testimonials = [...prev.testimonials];
+      testimonials[i] = { ...testimonials[i], [key]: val } as Testimonial;
+      return { ...prev, testimonials };
+    });
+  };
+
+  const handleTestimonialImageUpload = (i: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      handleFileSelect(file, (url, fileObj) => {
+        setLocal((prev) => {
+          const testimonials = [...prev.testimonials];
+          testimonials[i] = { ...testimonials[i], image: url, imageFile: fileObj };
+          return { ...prev, testimonials };
+        });
+      });
+    }
+  };
+  
+  const removeTestimonial = (i: number) => {
+    setLocal((prev) => ({ ...prev, testimonials: prev.testimonials.filter((_, idx) => idx !== i) }));
+  };
+
+  // --- Why Choose Us ---
+  const addFeature = () => {
+    setLocal((prev) => ({
+      ...prev,
+      whyChooseUs: [...prev.whyChooseUs, { title: "", description: "", icon: "", iconFile: null }],
+    }));
+  };
+  
+  const updateFeature = (i: number, key: keyof WhyChooseFeature, val: string) => {
+    setLocal((prev) => {
+      const whyChooseUs = [...prev.whyChooseUs];
+      whyChooseUs[i] = { ...whyChooseUs[i], [key]: val };
+      return { ...prev, whyChooseUs };
+    });
+  };
+
+  const handleFeatureIconUpload = (i: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      handleFileSelect(file, (url, fileObj) => {
+        setLocal((prev) => {
+          const whyChooseUs = [...prev.whyChooseUs];
+          whyChooseUs[i] = { ...whyChooseUs[i], icon: url, iconFile: fileObj };
+          return { ...prev, whyChooseUs };
+        });
+      });
+    }
+  };
+  
+  const removeFeature = (i: number) => {
+    setLocal((prev) => ({ ...prev, whyChooseUs: prev.whyChooseUs.filter((_, idx) => idx !== i) }));
+  };
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "site", label: "Site Info" },
+    { id: "banners", label: "Banners" },
+    { id: "packages", label: "Packages" },
+    { id: "testimonials", label: "Testimonials" },
+    { id: "why", label: "Why Choose Us" },
+  ];
+
+  // Show loading while checking auth or loading data
+  if (!authChecked || loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1e3a5f] mx-auto"></div>
+          <p className="mt-4 text-gray-600">
+            {!authChecked ? 'Checking authentication...' : 'Loading data...'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 font-sans">
+      {/* Top Bar */}
+      <div className="bg-[#1e3a5f] text-white px-6 py-4 flex items-center justify-between shadow-lg sticky top-0 z-50">
+        <div className="flex items-center gap-4">
+          <a href="/" className="flex items-center gap-2 text-white/80 hover:text-white transition-colors text-sm">
+            <ArrowLeft size={16} />
+            Back to Site
+          </a>
+          <div className="w-px h-5 bg-white/20" />
+          <h1 className="text-lg font-bold">Admin Panel</h1>
+          {user && (
+            <span className="text-xs bg-white/10 px-2 py-1 rounded-full hidden md:block">
+              {user.username} ({user.role})
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          {(uploading || savedMsg) && (
+            <span className={`text-sm font-semibold flex items-center gap-1 ${
+              uploading ? "text-yellow-300" : savedMsg.includes("Error") ? "text-red-300" : "text-green-300"
+            }`}>
+              {uploading ? (
+                <>
+                  <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white"></div>
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Check size={14} /> {savedMsg}
+                </>
+              )}
+            </span>
+          )}
+          <button
+            onClick={reset}
+            className="px-4 py-1.5 rounded border border-white/30 text-sm hover:bg-white/10 transition-colors"
+          >
+            Reset
+          </button>
+          <button
+            onClick={save}
+            disabled={uploading}
+            className="flex items-center gap-2 bg-[#c62828] hover:bg-[#b71c1c] px-5 py-1.5 rounded font-bold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Save size={14} />
+            {uploading ? 'Saving...' : 'Save Changes'}
+          </button>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-4 py-1.5 rounded font-bold text-sm transition-colors"
+            title="Logout"
+          >
+            <LogOut size={14} />
+            <span className="hidden md:inline">Logout</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="max-w-5xl mx-auto px-4 py-8">
+        {/* Tabs */}
+        <div className="flex gap-1 bg-white rounded-xl p-1.5 shadow-sm border border-gray-200 mb-8 overflow-x-auto">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-1 min-w-[100px] py-2.5 px-4 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+                activeTab === tab.id
+                  ? "bg-[#1e3a5f] text-white shadow"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* ── SITE INFO ── */}
+        {activeTab === "site" && (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 className="text-xl font-bold text-[#1e3a5f] mb-6">Site Information</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <Field label="Phone Number">
+                <input
+                  className="input-style"
+                  value={local.siteInfo.phone}
+                  onChange={(e) => setSiteInfo("phone", e.target.value)}
+                  placeholder="+91 80100 23023"
+                />
+              </Field>
+              <Field label="WhatsApp Number (no + or spaces)">
+                <input
+                  className="input-style"
+                  value={local.siteInfo.whatsappNumber}
+                  onChange={(e) => setSiteInfo("whatsappNumber", e.target.value)}
+                  placeholder="918010023023"
+                />
+              </Field>
+              <Field label="Logo" className="md:col-span-2">
+                <div className="flex items-start gap-4">
+                  <div className="flex-1">
+                    <input
+                      className="input-style"
+                      value={local.siteInfo.logoUrl}
+                      onChange={(e) => setSiteInfo("logoUrl", e.target.value)}
+                      placeholder="https://... or upload from computer"
+                    />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="file"
+                      id="logo-upload"
+                      accept="image/*"
+                      onChange={handleLogoUpload}
+                      className="hidden"
+                    />
+                    <label
+                      htmlFor="logo-upload"
+                      className="flex items-center gap-2 bg-[#1e3a5f] text-white px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer hover:bg-[#16304f] transition-colors"
+                    >
+                      <Upload size={16} />
+                      Upload
+                    </label>
+                  </div>
+                </div>
+                {local.siteInfo.logoUrl && (
+                  <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <p className="text-sm text-gray-600 mb-2">Preview:</p>
+                    <div className="relative w-32 h-32">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img 
+                        src={local.siteInfo.logoUrl} 
+                        alt="Logo preview" 
+                        className="w-full h-full object-contain rounded-lg border border-gray-200 bg-white p-2"
+                      />
+                    </div>
+                  </div>
+                )}
+              </Field>
+              <Field label="Footer Copyright Text" className="md:col-span-2">
+                <input
+                  className="input-style"
+                  value={local.siteInfo.copyright}
+                  onChange={(e) => setSiteInfo("copyright", e.target.value)}
+                />
+              </Field>
+            </div>
+          </div>
+        )}
+
+        {/* ── BANNERS ── */}
+        {activeTab === "banners" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-[#1e3a5f]">Hero Banners</h2>
+              <button onClick={addBanner} className="btn-add">
+                <Plus size={16} /> Add Banner
+              </button>
+            </div>
+            {local.banners.map((banner, i) => (
+              <div key={i} className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="font-semibold text-[#1e3a5f] text-sm">Banner #{i + 1}</span>
+                  <button onClick={() => removeBanner(i)} className="btn-danger-sm">
+                    <Trash2 size={14} /> Remove
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-4">
+                  <Field label="Image">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-1">
+                        <input
+                          className="input-style"
+                          value={banner.url}
+                          onChange={(e) => updateBanner(i, "url", e.target.value)}
+                          placeholder="https://... or upload from computer"
+                        />
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="file"
+                          id={`banner-upload-${i}`}
+                          accept="image/*"
+                          onChange={(e) => handleBannerImageUpload(i, e)}
+                          className="hidden"
+                        />
+                        <label
+                          htmlFor={`banner-upload-${i}`}
+                          className="flex items-center gap-2 bg-[#1e3a5f] text-white px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer hover:bg-[#16304f] transition-colors"
+                        >
+                          <Upload size={16} />
+                          Upload
+                        </label>
+                      </div>
+                    </div>
+                  </Field>
+                  <Field label="Alt Text">
+                    <input
+                      className="input-style"
+                      value={banner.alt}
+                      onChange={(e) => updateBanner(i, "alt", e.target.value)}
+                      placeholder="Banner description"
+                    />
+                  </Field>
+                  {banner.url && (
+                    <div className="rounded-lg overflow-hidden border border-gray-200 aspect-[16/5] relative bg-gray-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={banner.url} alt={banner.alt} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            {local.banners.length === 0 && (
+              <EmptyState message="No banners yet. Click Add Banner to create one." />
+            )}
+          </div>
+        )}
+
+        {/* ── PACKAGES ── */}
+        {activeTab === "packages" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-[#1e3a5f]">
+                Packages <span className="text-gray-400 font-normal text-base">({local.packages.length})</span>
+              </h2>
+              <button onClick={addPackage} className="btn-add">
+                <Plus size={16} /> Add Package
+              </button>
+            </div>
+            {local.packages.map((pkg, i) => (
+              <PackageEditor
+                key={pkg.id}
+                pkg={pkg}
+                index={i}
+                total={local.packages.length}
+                onUpdate={(key, val) => updatePackage(i, key, val)}
+                onRemove={() => removePackage(i)}
+                onMove={(dir) => movePackage(i, dir)}
+                onImageUpload={(e) => handlePackageImageUpload(i, e)}
+              />
+            ))}
+            {local.packages.length === 0 && (
+              <EmptyState message="No packages yet. Click Add Package to create one." />
+            )}
+          </div>
+        )}
+
+        {/* ── TESTIMONIALS ── */}
+        {activeTab === "testimonials" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-[#1e3a5f]">Testimonials</h2>
+              <button onClick={addTestimonial} className="btn-add">
+                <Plus size={16} /> Add Testimonial
+              </button>
+            </div>
+            {local.testimonials.map((t, i) => (
+              <div key={i} className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="font-semibold text-[#1e3a5f] text-sm">{t.name || `Testimonial #${i + 1}`}</span>
+                  <button onClick={() => removeTestimonial(i)} className="btn-danger-sm">
+                    <Trash2 size={14} /> Remove
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Field label="Name">
+                    <input
+                      className="input-style"
+                      value={t.name}
+                      onChange={(e) => updateTestimonial(i, "name", e.target.value)}
+                      placeholder="Customer name"
+                    />
+                  </Field>
+                  <Field label="Customer Image">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-1">
+                        <input
+                          className="input-style"
+                          value={t.image || ''}
+                          onChange={(e) => updateTestimonial(i, "image", e.target.value)}
+                          placeholder="https://... or upload"
+                        />
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="file"
+                          id={`testimonial-upload-${i}`}
+                          accept="image/*"
+                          onChange={(e) => handleTestimonialImageUpload(i, e)}
+                          className="hidden"
+                        />
+                        <label
+                          htmlFor={`testimonial-upload-${i}`}
+                          className="flex items-center gap-2 bg-[#1e3a5f] text-white px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer hover:bg-[#16304f] transition-colors"
+                        >
+                          <Upload size={16} />
+                          Upload
+                        </label>
+                      </div>
+                    </div>
+                    {t.image && (
+                      <div className="mt-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={t.image} alt={t.name} className="w-16 h-16 object-cover rounded-full border border-gray-200" />
+                      </div>
+                    )}
+                  </Field>
+                  <Field label="Rating (1–5)">
+                    <div className="flex gap-2 items-center mt-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          onClick={() => updateTestimonial(i, "rating", star)}
+                          className={`text-2xl transition-transform hover:scale-110 ${
+                            star <= t.rating ? "text-yellow-400" : "text-gray-300"
+                          }`}
+                        >
+                          ★
+                        </button>
+                      ))}
+                      <span className="text-sm text-gray-500 ml-1">{t.rating}/5</span>
+                    </div>
+                  </Field>
+                  <Field label="Feedback" className="md:col-span-2">
+                    <textarea
+                      className="input-style min-h-[80px] resize-y"
+                      value={t.feedback}
+                      onChange={(e) => updateTestimonial(i, "feedback", e.target.value)}
+                      placeholder="Customer feedback..."
+                    />
+                  </Field>
+                </div>
+              </div>
+            ))}
+            {local.testimonials.length === 0 && (
+              <EmptyState message="No testimonials yet. Click Add Testimonial to create one." />
+            )}
+          </div>
+        )}
+
+        {/* ── WHY CHOOSE US ── */}
+        {activeTab === "why" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-[#1e3a5f]">Why Choose Us Features</h2>
+              <button onClick={addFeature} className="btn-add">
+                <Plus size={16} /> Add Feature
+              </button>
+            </div>
+            {local.whyChooseUs.map((f, i) => (
+              <div key={i} className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="font-semibold text-[#1e3a5f] text-sm">{f.title || `Feature #${i + 1}`}</span>
+                  <button onClick={() => removeFeature(i)} className="btn-danger-sm">
+                    <Trash2 size={14} /> Remove
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Field label="Title">
+                    <input
+                      className="input-style"
+                      value={f.title}
+                      onChange={(e) => updateFeature(i, "title", e.target.value)}
+                      placeholder="Feature title"
+                    />
+                  </Field>
+                  <Field label="Icon">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-1">
+                        <input
+                          className="input-style"
+                          value={f.icon}
+                          onChange={(e) => updateFeature(i, "icon", e.target.value)}
+                          placeholder="https://... or upload"
+                        />
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="file"
+                          id={`feature-upload-${i}`}
+                          accept="image/*"
+                          onChange={(e) => handleFeatureIconUpload(i, e)}
+                          className="hidden"
+                        />
+                        <label
+                          htmlFor={`feature-upload-${i}`}
+                          className="flex items-center gap-2 bg-[#1e3a5f] text-white px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer hover:bg-[#16304f] transition-colors"
+                        >
+                          <Upload size={16} />
+                          Upload
+                        </label>
+                      </div>
+                    </div>
+                  </Field>
+                  <Field label="Description" className="md:col-span-2">
+                    <textarea
+                      className="input-style min-h-[60px] resize-y"
+                      value={f.description}
+                      onChange={(e) => updateFeature(i, "description", e.target.value)}
+                      placeholder="Feature description..."
+                    />
+                  </Field>
+                  {f.icon && (
+                    <div className="flex items-center gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={f.icon} alt={f.title} className="w-16 h-16 object-contain border border-gray-200 rounded-lg p-2 bg-gray-50" />
+                      <span className="text-sm text-gray-500">Icon preview</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            {local.whyChooseUs.length === 0 && (
+              <EmptyState message="No features yet. Click Add Feature to create one." />
+            )}
+          </div>
+        )}
+
+        {/* Bottom save button */}
+        <div className="mt-8 flex justify-end gap-3">
+          <button onClick={reset} className="px-6 py-2 rounded-lg border border-gray-300 text-sm font-semibold hover:bg-gray-100 transition-colors">
+            Reset Changes
+          </button>
+          <button 
+            onClick={save} 
+            disabled={uploading}
+            className="flex items-center gap-2 bg-[#c62828] hover:bg-[#b71c1c] text-white px-6 py-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {uploading ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                Uploading & Saving...
+              </>
+            ) : (
+              <>
+                <Save size={16} />
+                Save All Changes
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <style>{`
+        .input-style {
+          width: 100%;
+          border: 1px solid #d1d5db;
+          border-radius: 8px;
+          padding: 8px 12px;
+          font-size: 14px;
+          outline: none;
+          transition: border-color 0.15s, box-shadow 0.15s;
+          font-family: inherit;
+          background: white;
+        }
+        .input-style:focus {
+          border-color: #1e3a5f;
+          box-shadow: 0 0 0 3px rgba(30,58,95,0.08);
+        }
+        .btn-add {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          background: #1e3a5f;
+          color: white;
+          border: none;
+          border-radius: 8px;
+          padding: 8px 16px;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background 0.15s;
+        }
+        .btn-add:hover { background: #16304f; }
+        .btn-danger-sm {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          background: transparent;
+          color: #c62828;
+          border: 1px solid #c62828;
+          border-radius: 6px;
+          padding: 4px 10px;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.15s;
+        }
+        .btn-danger-sm:hover { background: #c62828; color: white; }
+      `}</style>
+    </div>
+  );
+}
+
+// ── PackageEditor component ──
+function PackageEditor({
+  pkg,
+  index,
+  total,
+  onUpdate,
+  onRemove,
+  onMove,
+  onImageUpload,
+}: {
+  pkg: Package;
+  index: number;
+  total: number;
+  onUpdate: (key: keyof Package, val: string | number | null) => void;
+  onRemove: () => void;
+  onMove: (dir: -1 | 1) => void;
+  onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      {/* Header row */}
+      <div className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => setExpanded(!expanded)}>
+        <div className="flex flex-col gap-1">
+          <button
+            onClick={(e) => { e.stopPropagation(); onMove(-1); }}
+            disabled={index === 0}
+            className="text-gray-400 hover:text-gray-600 disabled:opacity-20 leading-none text-xs px-1"
+            title="Move up"
+          >▲</button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onMove(1); }}
+            disabled={index === total - 1}
+            className="text-gray-400 hover:text-gray-600 disabled:opacity-20 leading-none text-xs px-1"
+            title="Move down"
+          >▼</button>
+        </div>
+        {pkg.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={pkg.image} alt={pkg.name} className="w-16 h-12 object-cover rounded border border-gray-200 shrink-0" />
+        ) : (
+          <div className="w-16 h-12 bg-gray-100 rounded border border-gray-200 shrink-0 flex items-center justify-center text-gray-400 text-xs">
+            <ImageIcon size={20} />
+          </div>
+        )}
+        <div className="flex-1 min-w-0">
+          <p className="font-bold text-[#1e3a5f] text-sm truncate">{pkg.name || "Untitled Package"}</p>
+          <p className="text-xs text-gray-500">₹{pkg.newPrice} · {pkg.testCount} tests</p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-xs text-gray-400">{expanded ? "▲ Collapse" : "▼ Expand"}</span>
+          <button
+            onClick={(e) => { e.stopPropagation(); onRemove(); }}
+            className="btn-danger-sm ml-2"
+            title="Remove package"
+          >
+            <Trash2 size={13} /> Remove
+          </button>
+        </div>
+      </div>
+
+      {/* Expanded form */}
+      {expanded && (
+        <div className="border-t border-gray-100 p-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field label="Package Name" className="md:col-span-2">
+              <input
+                className="input-style"
+                value={pkg.name}
+                onChange={(e) => onUpdate("name", e.target.value)}
+                placeholder="Package name"
+              />
+            </Field>
+            <Field label="Package Image" className="md:col-span-2">
+              <div className="flex items-start gap-4">
+                <div className="flex-1">
+                  <input
+                    className="input-style"
+                    value={pkg.image}
+                    onChange={(e) => onUpdate("image", e.target.value)}
+                    placeholder="https://... or upload from computer"
+                  />
+                </div>
+                <div className="relative">
+                  <input
+                    type="file"
+                    id={`package-upload-${index}`}
+                    accept="image/*"
+                    onChange={onImageUpload}
+                    className="hidden"
+                  />
+                  <label
+                    htmlFor={`package-upload-${index}`}
+                    className="flex items-center gap-2 bg-[#1e3a5f] text-white px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer hover:bg-[#16304f] transition-colors"
+                  >
+                    <Upload size={16} />
+                    Upload
+                  </label>
+                </div>
+              </div>
+              {pkg.image && (
+                <div className="mt-4">
+                  <p className="text-sm text-gray-600 mb-2">Preview:</p>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={pkg.image} alt={pkg.name} className="rounded-lg border border-gray-200 max-h-48 w-auto object-contain bg-gray-50 p-2" />
+                </div>
+              )}
+            </Field>
+            <Field label="Description" className="md:col-span-2">
+              <textarea
+                className="input-style min-h-[60px] resize-y"
+                value={pkg.description}
+                onChange={(e) => onUpdate("description", e.target.value)}
+                placeholder="Package description..."
+              />
+            </Field>
+            <Field label="Number of Tests">
+              <input
+                type="number"
+                className="input-style"
+                value={pkg.testCount}
+                onChange={(e) => onUpdate("testCount", parseInt(e.target.value) || 0)}
+              />
+            </Field>
+            <Field label="Booked Count (display)">
+              <input
+                className="input-style"
+                value={pkg.bookedCount}
+                onChange={(e) => onUpdate("bookedCount", e.target.value)}
+                placeholder="e.g. 55"
+              />
+            </Field>
+            <Field label="Original Price (₹)">
+              <input
+                className="input-style"
+                value={pkg.oldPrice}
+                onChange={(e) => onUpdate("oldPrice", e.target.value)}
+                placeholder="e.g. 1299"
+              />
+            </Field>
+            <Field label="Discounted Price (₹)">
+              <input
+                className="input-style"
+                value={pkg.newPrice}
+                onChange={(e) => onUpdate("newPrice", e.target.value)}
+                placeholder="e.g. 599"
+              />
+            </Field>
+            <Field label="Offer Label (optional)" className="md:col-span-2">
+              <input
+                className="input-style"
+                value={pkg.offer ?? ""}
+                onChange={(e) => onUpdate("offer", e.target.value || null)}
+                placeholder="e.g. 1+1 Offer @ Rs 1798 (leave blank for none)"
+              />
+            </Field>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Helpers ──
+function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function EmptyState({ message }: { message: string }) {
+  return (
+    <div className="bg-white rounded-xl border border-dashed border-gray-300 p-12 text-center text-gray-400">
+      <p className="text-sm">{message}</p>
+    </div>
+  );
+}
